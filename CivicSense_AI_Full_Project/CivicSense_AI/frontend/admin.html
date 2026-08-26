@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin Dashboard - CivicSense AI</title>
+<link rel="stylesheet" href="/static/style.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand"><img src="/static/assets/tn-emblem.svg" class="gov-emblem" alt="Government of Tamil Nadu emblem" /> CivicSense AI</div>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/complaint.html">Submit Complaint</a>
+    <a href="/tracking.html">Track Complaint</a>
+    <a href="/admin.html">Admin Login</a>
+  </nav>
+</div>
+
+<!-- ================= LOGIN VIEW ================= -->
+<div class="container" id="loginView">
+  <div style="text-align:center; margin-bottom: 28px;">
+    <h2>🔒 Department Admin Login</h2>
+    <p class="helper-text">Select your department below, then enter your password. Each department only sees complaints routed to it.</p>
+  </div>
+
+  <div class="dept-grid" id="deptGrid"></div>
+
+  <div style="text-align:center; margin: 18px 0;">
+    <button type="button" class="btn btn-ghost" id="superAdminToggle">🛡️ Super Admin Login (all departments)</button>
+  </div>
+
+  <div class="login-wrapper" id="loginFormWrap" style="display:none;">
+    <div class="card form-card">
+      <h2 id="loginFormTitle">🔒 Admin Login</h2>
+      <p class="helper-text" id="loginFormSubtitle">Authorized personnel only.</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="username">User ID</label>
+          <input type="text" id="username" required autocomplete="username" readonly />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-solid" style="width:100%;">Login</button>
+        <button type="button" class="btn btn-ghost" style="width:100%; margin-top:10px;" id="backToDeptGrid">&larr; Back</button>
+      </form>
+      <div class="error-box" id="loginError"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= DASHBOARD VIEW ================= -->
+<div class="container" id="dashboardView" style="display:none;">
+  <div class="topbar-admin">
+    <h2 style="margin:0;color:var(--primary-dark);"><span id="dashboardIcon">📊</span> <span id="dashboardDeptLabel">Admin Dashboard</span></h2>
+    <button class="btn btn-danger" id="logoutBtn">Logout</button>
+  </div>
+
+  <div class="dashboard-cards">
+    <div class="stat-card"><div class="value" id="statTotal">0</div><div class="label">Total Complaints</div></div>
+    <div class="stat-card"><div class="value" id="statPending">0</div><div class="label">Pending</div></div>
+    <div class="stat-card"><div class="value" id="statResolved">0</div><div class="label">Resolved</div></div>
+    <div class="stat-card"><div class="value" id="statCritical">0</div><div class="label">Critical Priority</div></div>
+  </div>
+
+  <!-- Enhancement 5: Smart Analytics - extra dashboard cards -->
+  <div class="dashboard-cards">
+    <div class="stat-card"><div class="value" id="statVerified">0</div><div class="label">Verified Citizens</div></div>
+    <div class="stat-card"><div class="value" id="statFake">0</div><div class="label">Fake Complaints</div></div>
+    <div class="stat-card"><div class="value" id="statEscalated">0</div><div class="label">Escalated Complaints</div></div>
+    <div class="stat-card"><div class="value" id="statAvgResolution">0</div><div class="label">Avg. Resolution Prediction (days)</div></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="card">
+      <h3>Complaints by Category</h3>
+      <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>Department-wise Load</h3>
+      <div class="chart-wrap"><canvas id="deptChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>Complaints per Day</h3>
+      <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Enhancement 5: Smart Analytics - verification / escalation / fake-complaint charts -->
+  <div class="charts-grid">
+    <div class="card">
+      <h3>Verification Trends</h3>
+      <div class="chart-wrap"><canvas id="verificationChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>Escalation Trends <span class="helper-text">(<span id="criticalEscalationCount">0</span> critical)</span></h3>
+      <div class="chart-wrap"><canvas id="escalationChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>Fake Complaint Statistics</h3>
+      <div class="chart-wrap"><canvas id="fakeChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Enhancement 6: Citizen Trust Score -->
+  <div class="card" style="margin-top:24px;">
+    <h3>🏆 Department Performance <span class="helper-text">(Trust Score = Resolved / Total × 100)</span></h3>
+    <div style="overflow-x:auto;">
+      <table id="trustScoreTable">
+        <thead>
+          <tr><th>Department</th><th>Total Complaints</th><th>Resolved</th><th>Trust Score</th><th>Avg. Resolution Time</th></tr>
+        </thead>
+        <tbody id="trustScoreBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🗺️ Complaint Locations</h3>
+    <div id="map"></div>
+    <p class="helper-text">🔴 Critical &nbsp; 🟠 High &nbsp; 🟡 Medium &nbsp; 🟢 Low &nbsp;&nbsp;|&nbsp;&nbsp; each pin is the exact location the citizen confirmed when submitting that complaint.</p>
+  </div>
+
+  <div class="card" style="margin-top:24px;">
+    <h3>All Complaints <span class="helper-text">(sorted by priority: Critical → High → Medium → Low)</span></h3>
+    <div style="overflow-x:auto;">
+      <table id="complaintsTable">
+        <thead>
+          <tr>
+            <th>ID</th><th>Name</th><th>Category</th><th>Priority</th>
+            <th id="deptColHeader">Department</th><th>Location</th><th>Status</th>
+            <th>Escalation</th><th>Spam?</th><th>Submitted</th><th>Update Status</th>
+          </tr>
+        </thead>
+        <tbody id="complaintsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer>CivicSense AI &copy; 2026 - Built for civic good.</footer>
+
+<script src="/static/app.js"></script>
+<script>
+let token = sessionStorage.getItem("civicsense_admin_token");
+let currentDept = sessionStorage.getItem("civicsense_admin_dept") || "ALL";
+let currentLabel = sessionStorage.getItem("civicsense_admin_label") || "Super Admin";
+let currentIcon = sessionStorage.getItem("civicsense_admin_icon") || "🛡️";
+let categoryChartInstance, deptChartInstance, trendChartInstance, leafletMap, markerLayer;
+let verificationChartInstance, escalationChartInstance, fakeChartInstance;
+
+const loginView = document.getElementById("loginView");
+const dashboardView = document.getElementById("dashboardView");
+const deptGrid = document.getElementById("deptGrid");
+const loginFormWrap = document.getElementById("loginFormWrap");
+const usernameInput = document.getElementById("username");
+const loginFormTitle = document.getElementById("loginFormTitle");
+const loginFormSubtitle = document.getElementById("loginFormSubtitle");
+
+function showDashboard() {
+  loginView.style.display = "none";
+  dashboardView.style.display = "block";
+  document.getElementById("dashboardIcon").textContent = currentIcon;
+  document.getElementById("dashboardDeptLabel").textContent =
+    currentDept === "ALL" ? "Super Admin Dashboard - All Departments" : `${currentLabel} Department Dashboard`;
+  document.getElementById("deptColHeader").style.display = currentDept === "ALL" ? "" : "none";
+  loadDashboard();
+}
+
+function showLogin() {
+  loginView.style.display = "block";
+  dashboardView.style.display = "none";
+  loginFormWrap.style.display = "none";
+  deptGrid.style.display = "grid";
+}
+
+if (token) showDashboard();
+
+// ---- Build the 10 department login boxes from /api/departments ----
+async function loadDeptGrid() {
+  try {
+    const res = await fetch(`${API_BASE}/api/departments`);
+    const depts = await res.json();
+    deptGrid.innerHTML = depts.map((d) => `
+      <div class="dept-card" data-key="${d.key}" data-label="${d.label}">
+        <div class="dept-card-icon">${d.icon}</div>
+        <div class="dept-card-title">${d.label}</div>
+        <div class="dept-card-desc">${d.description}</div>
+        <button type="button" class="btn btn-solid dept-card-btn">Login as ${d.label}</button>
+      </div>
+    `).join("");
+
+    deptGrid.querySelectorAll(".dept-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        openLoginForm(`${card.dataset.key}_admin`, card.dataset.label, "🔒");
+      });
+    });
+  } catch (e) {
+    deptGrid.innerHTML = `<p class="helper-text">Could not load department list.</p>`;
+  }
+}
+loadDeptGrid();
+
+function openLoginForm(username, label, icon) {
+  deptGrid.style.display = "none";
+  document.getElementById("superAdminToggle").style.display = "none";
+  loginFormWrap.style.display = "flex";
+  usernameInput.value = username;
+  loginFormTitle.textContent = `${icon} ${label} Login`;
+  loginFormSubtitle.textContent = username === "admin"
+    ? "Super Admin - full visibility across every department."
+    : `Only the ${label} team should use this login.`;
+  document.getElementById("password").value = "";
+  document.getElementById("loginError").classList.remove("show");
+  document.getElementById("password").focus();
+}
+
+document.getElementById("superAdminToggle").addEventListener("click", () => {
+  openLoginForm("admin", "Super Admin", "🛡️");
+});
+
+document.getElementById("backToDeptGrid").addEventListener("click", () => {
+  loginFormWrap.style.display = "none";
+  deptGrid.style.display = "grid";
+  document.getElementById("superAdminToggle").style.display = "inline-block";
+});
+
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errorBox = document.getElementById("loginError");
+  errorBox.classList.remove("show");
+
+  const username = usernameInput.value;
+  const password = document.getElementById("password").value;
+
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Login failed");
+    }
+    const data = await res.json();
+    token = data.token;
+    currentDept = data.department;
+    currentLabel = data.label;
+    currentIcon = data.icon;
+    sessionStorage.setItem("civicsense_admin_token", token);
+    sessionStorage.setItem("civicsense_admin_dept", currentDept);
+    sessionStorage.setItem("civicsense_admin_label", currentLabel);
+    sessionStorage.setItem("civicsense_admin_icon", currentIcon);
+    showDashboard();
+  } catch (err) {
+    errorBox.textContent = "❌ " + err.message;
+    errorBox.classList.add("show");
+  }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  try {
+    await fetch(`${API_BASE}/api/admin/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch (e) { /* ignore */ }
+  sessionStorage.removeItem("civicsense_admin_token");
+  sessionStorage.removeItem("civicsense_admin_dept");
+  sessionStorage.removeItem("civicsense_admin_label");
+  sessionStorage.removeItem("civicsense_admin_icon");
+  token = null;
+  showLogin();
+});
+
+async function authFetch(url, options = {}) {
+  options.headers = { ...(options.headers || {}), Authorization: `Bearer ${token}` };
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    sessionStorage.removeItem("civicsense_admin_token");
+    token = null;
+    showLogin();
+    throw new Error("Session expired, please log in again");
+  }
+  return res;
+}
+
+async function loadDashboard() {
+  await Promise.all([loadStats(), loadComplaints(), loadMap(), loadTrustScore(), loadEscalations(), loadFakeComplaints()]);
+}
+
+async function loadStats() {
+  const res = await authFetch(`${API_BASE}/api/admin/stats`);
+  const data = await res.json();
+
+  document.getElementById("statTotal").textContent = data.total;
+  document.getElementById("statPending").textContent = data.pending;
+  document.getElementById("statResolved").textContent = data.resolved;
+  document.getElementById("statCritical").textContent = data.critical;
+
+  document.getElementById("statVerified").textContent = data.verified_citizens;
+  document.getElementById("statFake").textContent = data.fake_complaints;
+  document.getElementById("statEscalated").textContent = data.escalated_complaints;
+  document.getElementById("statAvgResolution").textContent = data.avg_resolution_days;
+  document.getElementById("criticalEscalationCount").textContent = data.critical_escalations;
+
+  renderPieChart(data.by_category);
+  renderBarChart(data.by_department);
+  renderLineChart(data.by_day);
+  renderVerificationChart(data.verification_trend);
+}
+
+// Shared dark-theme styling so every chart's text is legible on the black background
+const CHART_TEXT = "#cbd5e1";
+const CHART_GRID = "rgba(255,255,255,0.08)";
+Chart.defaults.color = CHART_TEXT;
+Chart.defaults.borderColor = CHART_GRID;
+Chart.defaults.font.family = "'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+function paletteFor(n) {
+  const colors = [];
+  for (let i = 0; i < n; i++) {
+    const hue = Math.round((360 / Math.max(n, 1)) * i);
+    colors.push(`hsl(${hue}, 65%, 55%)`);
+  }
+  return colors;
+}
+
+function renderPieChart(byCategory) {
+  const ctx = document.getElementById("categoryChart");
+  if (categoryChartInstance) categoryChartInstance.destroy();
+  const labels = Object.keys(byCategory);
+  categoryChartInstance = new Chart(ctx, {
+    type: "pie",
+    data: {
+      labels,
+      datasets: [{
+        data: Object.values(byCategory),
+        backgroundColor: paletteFor(labels.length),
+        borderColor: "#15181e",
+        borderWidth: 2,
+      }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom", labels: { color: CHART_TEXT, font: { size: 11 }, boxWidth: 12 } } },
+    },
+  });
+}
+
+function renderBarChart(byDept) {
+  const ctx = document.getElementById("deptChart");
+  if (deptChartInstance) deptChartInstance.destroy();
+  // Horizontal bars so full department names stay readable instead of being
+  // squeezed/rotated under the bars, plus explicit light tick colors/fonts
+  // sized for the dark background.
+  deptChartInstance = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: Object.keys(byDept),
+      datasets: [{
+        label: "Complaints",
+        data: Object.values(byDept),
+        backgroundColor: "#d4af37",
+        borderRadius: 4,
+        maxBarThickness: 26,
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { precision: 0, color: CHART_TEXT, font: { size: 12 } },
+          grid: { color: CHART_GRID },
+        },
+        y: {
+          ticks: { color: CHART_TEXT, font: { size: 12 }, autoSkip: false },
+          grid: { display: false },
+        },
+      },
+    },
+  });
+}
+
+function renderLineChart(byDay) {
+  const ctx = document.getElementById("trendChart");
+  if (trendChartInstance) trendChartInstance.destroy();
+  trendChartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: Object.keys(byDay),
+      datasets: [{ label: "Complaints / day", data: Object.values(byDay), borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.15)", fill: true, tension: 0.3, pointBackgroundColor: "#38bdf8" }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: CHART_TEXT, font: { size: 12 } }, grid: { color: CHART_GRID } },
+        y: { beginAtZero: true, ticks: { precision: 0, color: CHART_TEXT, font: { size: 12 } }, grid: { color: CHART_GRID } },
+      },
+    },
+  });
+}
+
+function renderVerificationChart(byDay) {
+  const ctx = document.getElementById("verificationChart");
+  if (verificationChartInstance) verificationChartInstance.destroy();
+  verificationChartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: Object.keys(byDay),
+      datasets: [{ label: "Citizens verified / day", data: Object.values(byDay), borderColor: "#22c55e", backgroundColor: "rgba(34,197,94,0.15)", fill: true, tension: 0.3, pointBackgroundColor: "#22c55e" }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: CHART_TEXT, font: { size: 12 } }, grid: { color: CHART_GRID } },
+        y: { beginAtZero: true, ticks: { precision: 0, color: CHART_TEXT, font: { size: 12 } }, grid: { color: CHART_GRID } },
+      },
+    },
+  });
+}
+
+function renderEscalationChart(byLevel) {
+  const ctx = document.getElementById("escalationChart");
+  if (escalationChartInstance) escalationChartInstance.destroy();
+  escalationChartInstance = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: Object.keys(byLevel),
+      datasets: [{ label: "Escalated Complaints", data: Object.values(byLevel), backgroundColor: ["#f59e0b", "#ea580c", "#dc2626"], borderRadius: 4, maxBarThickness: 40 }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: CHART_TEXT, font: { size: 12 } }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { precision: 0, color: CHART_TEXT, font: { size: 12 } }, grid: { color: CHART_GRID } },
+      },
+    },
+  });
+}
+
+function renderFakeChart(byDay) {
+  const ctx = document.getElementById("fakeChart");
+  if (fakeChartInstance) fakeChartInstance.destroy();
+  const labels = Object.keys(byDay);
+  fakeChartInstance = new Chart(ctx, {
+    type: labels.length ? "bar" : "bar",
+    data: {
+      labels,
+      datasets: [{ label: "Potential Spam Complaints / day", data: Object.values(byDay), backgroundColor: "#f87171", borderRadius: 4, maxBarThickness: 26 }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: CHART_TEXT, font: { size: 12 } }, grid: { display: false } },
+        y: { beginAtZero: true, ticks: { precision: 0, color: CHART_TEXT, font: { size: 12 } }, grid: { color: CHART_GRID } },
+      },
+    },
+  });
+}
+
+async function loadTrustScore() {
+  const res = await authFetch(`${API_BASE}/api/analytics/trust-score`);
+  const rows = await res.json();
+  const tbody = document.getElementById("trustScoreBody");
+  tbody.innerHTML = rows.map((r) => `
+    <tr>
+      <td>${r.department}</td>
+      <td>${r.total_complaints}</td>
+      <td>${r.resolved_complaints}</td>
+      <td><b style="color:${r.trust_score >= 70 ? 'var(--success)' : r.trust_score >= 40 ? 'var(--warning)' : 'var(--danger)'}">${r.trust_score}%</b></td>
+      <td>${r.avg_resolution_days !== null ? r.avg_resolution_days + " day(s)" : "-"}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="5" class="helper-text">No data yet.</td></tr>`;
+}
+
+async function loadEscalations() {
+  const res = await authFetch(`${API_BASE}/api/analytics/escalations`);
+  const data = await res.json();
+  renderEscalationChart(data.by_level);
+}
+
+async function loadFakeComplaints() {
+  const res = await authFetch(`${API_BASE}/api/analytics/fake-complaints`);
+  const data = await res.json();
+  renderFakeChart(data.by_day);
+}
+
+async function loadComplaints() {
+  const res = await authFetch(`${API_BASE}/api/admin/complaints`);
+  const complaints = await res.json();
+  const tbody = document.getElementById("complaintsBody");
+  tbody.innerHTML = "";
+
+  complaints.forEach((c) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${c.complaint_id}</td>
+      <td>${c.name}</td>
+      <td>${c.category || "-"}</td>
+      <td><span class="badge ${c.priority}">${c.priority || "-"}</span></td>
+      <td style="${currentDept === 'ALL' ? '' : 'display:none;'}">${c.department || "-"}</td>
+      <td>${c.location || "-"}${(c.latitude && c.longitude) ? ` <span class="helper-text">(${Number(c.latitude).toFixed(4)}, ${Number(c.longitude).toFixed(4)})</span>` : ""}</td>
+      <td><span class="badge ${c.status}">${c.status}</span></td>
+      <td>${c.escalation_level && c.escalation_level !== "None" ? `<span class="badge Critical">${c.escalation_level}</span>` : "-"}</td>
+      <td>${c.fake_flag ? `<span class="badge High" title="Confidence: ${c.fake_confidence}">⚠️ Spam?</span>` : "-"}</td>
+      <td>${fmtDate(c.created_at)}</td>
+      <td>
+        <select class="status-select" data-id="${c.complaint_id}">
+          <option value="Pending" ${c.status === "Pending" ? "selected" : ""}>Pending</option>
+          <option value="Assigned" ${c.status === "Assigned" ? "selected" : ""}>Assigned</option>
+          <option value="Resolved" ${c.status === "Resolved" ? "selected" : ""}>Resolved</option>
+        </select>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.querySelectorAll(".status-select").forEach((sel) => {
+    sel.addEventListener("change", async (e) => {
+      const cid = e.target.getAttribute("data-id");
+      const newStatus = e.target.value;
+      const remarks = prompt(`Optional remarks for ${cid} (leave blank to skip):`, "");
+      try {
+        await authFetch(`${API_BASE}/api/admin/complaints/${encodeURIComponent(cid)}/status`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus, remarks: remarks || null }),
+        });
+        loadDashboard();
+      } catch (err) {
+        alert("Failed to update status: " + err.message);
+      }
+    });
+  });
+}
+
+const PRIORITY_COLORS = { Critical: "#dc2626", High: "#ea580c", Medium: "#d97706", Low: "#65a30d" };
+
+async function loadMap() {
+  const res = await authFetch(`${API_BASE}/api/admin/map`);
+  const points = await res.json();
+
+  if (!leafletMap) {
+    leafletMap = L.map("map").setView([20.5937, 78.9629], 5); // default: India view
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(leafletMap);
+    markerLayer = L.layerGroup().addTo(leafletMap);
+  }
+
+  markerLayer.clearLayers();
+
+  if (points.length > 0) {
+    const bounds = [];
+    points.forEach((p) => {
+      const color = PRIORITY_COLORS[p.priority] || "#1d4ed8";
+      const marker = L.circleMarker([p.latitude, p.longitude], {
+        radius: 9, fillColor: color, color: "#fff", weight: 2, fillOpacity: 0.9,
+      }).bindPopup(`<b>${p.complaint_id}</b><br/>${p.category}<br/>Priority: ${p.priority}<br/>Status: ${p.status}<br/>${p.location || ""}`);
+      marker.addTo(markerLayer);
+      bounds.push([p.latitude, p.longitude]);
+    });
+    leafletMap.fitBounds(bounds, { padding: [30, 30] });
+  }
+}
+</script>
+</body>
+</html>

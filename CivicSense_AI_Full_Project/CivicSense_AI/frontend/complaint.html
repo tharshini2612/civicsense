@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Submit Complaint - CivicSense AI</title>
+<link rel="stylesheet" href="/static/style.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand"><img src="/static/assets/tn-emblem.svg" class="gov-emblem" alt="Government of Tamil Nadu emblem" /> CivicSense AI</div>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/complaint.html">Submit Complaint</a>
+    <a href="/tracking.html">Track Complaint</a>
+    <a href="/admin.html">Admin Login</a>
+  </nav>
+</div>
+
+<div class="container">
+  <div class="card form-card">
+    <h2>📝 Submit a Complaint</h2>
+    <p class="helper-text">Fill in your details below. Our AI will automatically classify, prioritize and route your complaint.</p>
+
+    <form id="complaintForm">
+      <div class="form-group">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" required />
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Mobile Number</label>
+        <div style="display:flex; gap:10px;">
+          <input type="tel" id="phone" name="phone" required pattern="[0-9+ -]{7,15}" style="flex:1;" />
+          <button type="button" class="btn btn-ghost" id="sendOtpBtn" style="white-space:nowrap;">Send OTP</button>
+        </div>
+      </div>
+
+      <!-- OTP verification block (Enhancement 1): the rest of the form
+           stays locked until this succeeds. -->
+      <div class="form-group" id="otpGroup" style="display:none;">
+        <label for="otpInput">Enter 6-digit OTP</label>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <input type="text" id="otpInput" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="••••••" style="flex:1; letter-spacing:6px;" />
+          <button type="button" class="btn btn-solid" id="verifyOtpBtn" style="white-space:nowrap;">Verify OTP</button>
+        </div>
+        <p class="helper-text" id="otpStatus">An OTP is valid for 5 minutes.</p>
+        <button type="button" class="btn btn-ghost" id="resendOtpBtn" style="display:none; margin-top:8px;">Resend OTP</button>
+      </div>
+
+      <div class="helper-text" id="verifiedBadge" style="display:none; margin-bottom:18px; padding:10px 14px; border-radius:8px; border:1px solid var(--success); color:var(--success); font-weight:600;">
+        ✅ Mobile Number Verified
+      </div>
+
+      <!-- Box 1: automatic GPS detection (read-only, always in English) -->
+      <div class="form-group">
+        <label for="location">📍 Detected Location (automatic GPS)</label>
+        <input type="text" id="location" name="location" placeholder="Detecting your location automatically..." readonly />
+        <div class="geo-row">
+          <button type="button" class="btn btn-ghost" id="redetectBtn">📍 Re-detect my location</button>
+          <span class="helper-text" id="geoStatus">Requesting GPS permission...</span>
+        </div>
+      </div>
+
+      <!-- Box 2: optional manual search, Google-Maps style, moves the same pin -->
+      <div class="form-group">
+        <label for="manualLocation">🔍 Or search a different location (optional)</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="manualLocation" placeholder="Type a landmark, street or area name..." autocomplete="off" />
+          <div class="autocomplete-list" id="autocompleteList"></div>
+        </div>
+        <p class="helper-text">Use this only if the actual problem isn't where you're currently standing. Selecting a result moves the pin below and updates the detected location above.</p>
+      </div>
+
+      <div id="locationMap"></div>
+      <div class="helper-text" id="dragHint" style="display:none; margin-bottom:18px;">
+        Drag the pin to fine-tune the exact spot - the location above updates automatically to match.
+      </div>
+
+      <div class="form-group">
+        <label for="complaint">Complaint Description</label>
+        <textarea id="complaint" name="complaint" required placeholder="Describe the issue in detail..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="image">Upload Photo (optional)</label>
+        <input type="file" id="image" name="image" accept="image/*" />
+      </div>
+
+      <button type="submit" class="btn btn-solid" style="width:100%;" id="submitBtn">Submit Complaint</button>
+    </form>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="result-box" id="resultBox">
+      <p>✅ Your complaint was submitted successfully. Save this Complaint ID:</p>
+      <p class="cid" id="resultCid"></p>
+      <p>
+        Category: <b id="resultCategory"></b> &nbsp;|&nbsp;
+        Priority: <span class="badge" id="resultPriority"></span> &nbsp;|&nbsp;
+        Sentiment: <b id="resultSentiment"></b>
+      </p>
+      <p>Routed to: <b id="resultDept"></b></p>
+      <p>Expected Resolution: <b id="resultResolution"></b></p>
+      <p id="resultDupe" style="color:var(--warning); font-weight:600;"></p>
+      <p id="resultFakeWarning" style="color:var(--warning); font-weight:600;"></p>
+      <a class="btn btn-solid" id="trackLink" href="#">Track this Complaint</a>
+    </div>
+  </div>
+</div>
+
+<footer>CivicSense AI &copy; 2026 - Built for civic good.</footer>
+
+<script src="/static/app.js"></script>
+<script>
+// ---------------------------------------------------------------------
+// Location capture for the complaint being reported. Two entry points,
+// one shared pin/address:
+//
+//   Box 1 (read-only) "Detected Location" - always shows the address for
+//   wherever the pin currently sits, kept up to date automatically. This
+//   is the exact string saved as `location` on submit.
+//
+//   Box 2 (optional) "Search a different location" - a Google-Maps-style
+//   live search. Picking a suggestion moves the SAME pin, which in turn
+//   refreshes Box 1 - so there is only ever one true location, reachable
+//   two ways: automatic GPS, or manual search.
+//
+// `&accept-language=en` is passed on every Nominatim call so addresses
+// always come back in English instead of the local script.
+// ---------------------------------------------------------------------
+
+let userLat = null, userLng = null;
+let miniMap = null, miniMarker = null;
+let geocodeTimer = null, searchTimer = null;
+
+const locationInput = document.getElementById("location");
+const geoStatus = document.getElementById("geoStatus");
+const mapDiv = document.getElementById("locationMap");
+const dragHint = document.getElementById("dragHint");
+const redetectBtn = document.getElementById("redetectBtn");
+const manualInput = document.getElementById("manualLocation");
+const autocompleteList = document.getElementById("autocompleteList");
+
+function setGeoStatus(text, cls) {
+  geoStatus.textContent = text;
+  geoStatus.className = "helper-text" + (cls ? " " + cls : "");
+}
+
+async function reverseGeocode(lat, lng) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=en`,
+      { headers: { Accept: "application/json" } }
+    );
+    if (!res.ok) throw new Error("reverse geocode failed");
+    const data = await res.json();
+    if (data && data.display_name) {
+      locationInput.value = data.display_name;
+      setGeoStatus("✔ Location confirmed. Drag the pin, or search above, if it isn't exact.", "geo-status-ok");
+      return;
+    }
+    throw new Error("no address in response");
+  } catch (e) {
+    // Fall back to raw coordinates if the address lookup fails (e.g. offline)
+    locationInput.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    setGeoStatus("Location captured, but the address lookup failed - saved as coordinates instead.", "geo-status-warn");
+  }
+}
+
+function scheduleReverseGeocode(lat, lng) {
+  // Debounce so dragging the pin doesn't spam the geocoding API
+  clearTimeout(geocodeTimer);
+  geocodeTimer = setTimeout(() => reverseGeocode(lat, lng), 500);
+}
+
+function movePin(lat, lng) {
+  userLat = lat;
+  userLng = lng;
+  mapDiv.classList.add("show");
+  dragHint.style.display = "block";
+
+  if (!miniMap) {
+    miniMap = L.map("locationMap").setView([lat, lng], 16);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(miniMap);
+    miniMarker = L.marker([lat, lng], { draggable: true }).addTo(miniMap);
+
+    miniMarker.on("dragend", () => {
+      const pos = miniMarker.getLatLng();
+      userLat = pos.lat;
+      userLng = pos.lng;
+      setGeoStatus("Updating address for the new pin position...", "geo-status-warn");
+      scheduleReverseGeocode(userLat, userLng);
+    });
+  } else {
+    miniMap.setView([lat, lng], 16);
+    miniMarker.setLatLng([lat, lng]);
+  }
+
+  // Leaflet needs a nudge to size correctly once its container becomes visible
+  setTimeout(() => miniMap.invalidateSize(), 150);
+}
+
+function detectLocation() {
+  if (!navigator.geolocation) {
+    setGeoStatus("Geolocation isn't supported by this browser - please use the search box below instead.", "geo-status-err");
+    redetectBtn.style.display = "none";
+    return;
+  }
+
+  setGeoStatus("Requesting GPS permission...");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      movePin(pos.coords.latitude, pos.coords.longitude);
+      setGeoStatus("GPS location found, fetching address...");
+      reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+    },
+    () => {
+      setGeoStatus("Location access denied - please use the search box below to set your location.", "geo-status-err");
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+redetectBtn.addEventListener("click", detectLocation);
+detectLocation();
+
+// ---- Box 2: manual search-as-you-type, Google-Maps style ----
+manualInput.addEventListener("input", () => {
+  const query = manualInput.value.trim();
+  clearTimeout(searchTimer);
+  if (query.length < 3) {
+    autocompleteList.classList.remove("show");
+    autocompleteList.innerHTML = "";
+    return;
+  }
+  searchTimer = setTimeout(() => runLocationSearch(query), 400);
+});
+
+async function runLocationSearch(query) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=en&countrycodes=in&q=${encodeURIComponent(query)}`,
+      { headers: { Accept: "application/json" } }
+    );
+    if (!res.ok) throw new Error("search failed");
+    const results = await res.json();
+    renderSuggestions(results);
+  } catch (e) {
+    autocompleteList.classList.remove("show");
+  }
+}
+
+function renderSuggestions(results) {
+  if (!results || results.length === 0) {
+    autocompleteList.innerHTML = `<div class="autocomplete-empty">No matches found</div>`;
+    autocompleteList.classList.add("show");
+    return;
+  }
+  autocompleteList.innerHTML = results.map((r, i) => `
+    <div class="autocomplete-item" data-idx="${i}">${r.display_name}</div>
+  `).join("");
+  autocompleteList.classList.add("show");
+
+  autocompleteList.querySelectorAll(".autocomplete-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      const r = results[parseInt(item.dataset.idx, 10)];
+      const lat = parseFloat(r.lat), lng = parseFloat(r.lon);
+      movePin(lat, lng);
+      locationInput.value = r.display_name;
+      setGeoStatus("✔ Location set from your search. Drag the pin to fine-tune it.", "geo-status-ok");
+      manualInput.value = "";
+      autocompleteList.classList.remove("show");
+      autocompleteList.innerHTML = "";
+    });
+  });
+}
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".autocomplete-wrap")) {
+    autocompleteList.classList.remove("show");
+  }
+});
+
+const form = document.getElementById("complaintForm");
+const errorBox = document.getElementById("errorBox");
+const resultBox = document.getElementById("resultBox");
+const submitBtn = document.getElementById("submitBtn");
+
+// ---------------------------------------------------------------------
+// Enhancement 1: Mobile OTP verification. The complaint form (name,
+// description, photo, submit) stays locked until the phone number is
+// verified via /api/send-otp + /api/verify-otp.
+// ---------------------------------------------------------------------
+const phoneInput = document.getElementById("phone");
+const sendOtpBtn = document.getElementById("sendOtpBtn");
+const otpGroup = document.getElementById("otpGroup");
+const otpInput = document.getElementById("otpInput");
+const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+const otpStatus = document.getElementById("otpStatus");
+const resendOtpBtn = document.getElementById("resendOtpBtn");
+const verifiedBadge = document.getElementById("verifiedBadge");
+const nameInput = document.getElementById("name");
+const complaintTextarea = document.getElementById("complaint");
+const imageInput = document.getElementById("image");
+
+let isPhoneVerified = false;
+let resendInterval = null;
+
+function lockComplaintForm() {
+  nameInput.disabled = true;
+  complaintTextarea.disabled = true;
+  imageInput.disabled = true;
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Verify your mobile number to continue";
+}
+function unlockComplaintForm() {
+  nameInput.disabled = false;
+  complaintTextarea.disabled = false;
+  imageInput.disabled = false;
+  submitBtn.disabled = false;
+  submitBtn.textContent = "Submit Complaint";
+}
+lockComplaintForm();
+
+function startResendCooldown(seconds) {
+  resendOtpBtn.style.display = "inline-block";
+  resendOtpBtn.disabled = true;
+  let remaining = seconds;
+  resendOtpBtn.textContent = `Resend OTP (${remaining}s)`;
+  clearInterval(resendInterval);
+  resendInterval = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearInterval(resendInterval);
+      resendOtpBtn.disabled = false;
+      resendOtpBtn.textContent = "Resend OTP";
+    } else {
+      resendOtpBtn.textContent = `Resend OTP (${remaining}s)`;
+    }
+  }, 1000);
+}
+
+async function requestOtp() {
+  const phone = phoneInput.value.trim();
+  if (!phone) {
+    otpStatus.textContent = "Enter your mobile number first.";
+    otpStatus.className = "helper-text geo-status-err";
+    return;
+  }
+  sendOtpBtn.disabled = true;
+  otpStatus.textContent = "Sending OTP...";
+  otpStatus.className = "helper-text";
+  try {
+    const res = await fetch(`${API_BASE}/api/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mobile: phone }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to send OTP");
+
+    otpGroup.style.display = "block";
+    otpStatus.textContent = data.dev_otp
+      ? `OTP sent. (Dev mode - no SMS provider configured, your OTP is ${data.dev_otp})`
+      : "OTP sent to your mobile number. It is valid for 5 minutes.";
+    otpStatus.className = "helper-text geo-status-ok";
+    startResendCooldown(data.resend_in || 30);
+  } catch (err) {
+    otpStatus.textContent = "❌ " + err.message;
+    otpStatus.className = "helper-text geo-status-err";
+  } finally {
+    sendOtpBtn.disabled = false;
+  }
+}
+
+sendOtpBtn.addEventListener("click", requestOtp);
+resendOtpBtn.addEventListener("click", requestOtp);
+
+verifyOtpBtn.addEventListener("click", async () => {
+  const phone = phoneInput.value.trim();
+  const otp = otpInput.value.trim();
+  if (otp.length !== 6) {
+    otpStatus.textContent = "Enter the 6-digit OTP.";
+    otpStatus.className = "helper-text geo-status-err";
+    return;
+  }
+  verifyOtpBtn.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/verify-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mobile: phone, otp }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Verification failed");
+
+    isPhoneVerified = true;
+    clearInterval(resendInterval);
+    otpGroup.style.display = "none";
+    verifiedBadge.style.display = "block";
+    phoneInput.readOnly = true;
+    sendOtpBtn.style.display = "none";
+    unlockComplaintForm();
+  } catch (err) {
+    otpStatus.textContent = "❌ " + err.message;
+    otpStatus.className = "helper-text geo-status-err";
+  } finally {
+    verifyOtpBtn.disabled = false;
+  }
+});
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  errorBox.classList.remove("show");
+  resultBox.classList.remove("show");
+
+  if (!isPhoneVerified) {
+    errorBox.textContent = "❌ Please verify your mobile number with OTP before submitting.";
+    errorBox.classList.add("show");
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Submitting & Running AI Analysis...";
+
+  const formData = new FormData();
+  formData.append("name", document.getElementById("name").value);
+  formData.append("phone", document.getElementById("phone").value);
+  formData.append("location", document.getElementById("location").value);
+  formData.append("complaint", document.getElementById("complaint").value);
+  if (userLat !== null) formData.append("latitude", userLat);
+  if (userLng !== null) formData.append("longitude", userLng);
+  const imageFile = document.getElementById("image").files[0];
+  if (imageFile) formData.append("image", imageFile);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/complaints`, { method: "POST", body: formData });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Submission failed");
+    }
+    const data = await res.json();
+
+    document.getElementById("resultCid").textContent = data.complaint_id;
+    document.getElementById("resultCategory").textContent = data.category;
+    document.getElementById("resultSentiment").textContent = data.sentiment;
+    document.getElementById("resultDept").textContent = data.department;
+    const pBadge = document.getElementById("resultPriority");
+    pBadge.textContent = data.priority;
+    pBadge.className = "badge " + data.priority;
+
+    document.getElementById("resultResolution").textContent =
+      `${data.predicted_resolution_days} day(s) - by ${data.expected_resolution_date}`;
+
+    document.getElementById("resultDupe").textContent = data.is_possible_duplicate
+      ? `⚠️ This looks similar to an existing complaint (${data.duplicate_of}). It has still been recorded.`
+      : "";
+
+    document.getElementById("resultFakeWarning").textContent = data.is_fake
+      ? "⚠️ This complaint was flagged as a potential fake/spam submission and may be reviewed before action is taken."
+      : "";
+
+    document.getElementById("trackLink").href = `/tracking.html?id=${encodeURIComponent(data.complaint_id)}`;
+
+    resultBox.classList.add("show");
+    form.reset();
+
+    // Re-arm location capture for the next complaint this citizen might file
+    userLat = null;
+    userLng = null;
+    locationInput.setAttribute("readonly", "readonly");
+    detectLocation();
+
+    // Re-lock the form and reset OTP state so the next complaint (possibly
+    // a different mobile number) has to verify again.
+    isPhoneVerified = false;
+    verifiedBadge.style.display = "none";
+    phoneInput.readOnly = false;
+    sendOtpBtn.style.display = "inline-block";
+    resendOtpBtn.style.display = "none";
+    otpGroup.style.display = "none";
+    otpInput.value = "";
+    lockComplaintForm();
+  } catch (err) {
+    errorBox.textContent = "❌ " + err.message;
+    errorBox.classList.add("show");
+    // Only restore the button here - the success path already re-locks
+    // the form (and sets its own button text) for the next complaint.
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Submit Complaint";
+  }
+});
+</script>
+</body>
+</html>

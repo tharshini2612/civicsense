@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Track Complaint - CivicSense AI</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand"><img src="/static/assets/tn-emblem.svg" class="gov-emblem" alt="Government of Tamil Nadu emblem" /> CivicSense AI</div>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/complaint.html">Submit Complaint</a>
+    <a href="/tracking.html">Track Complaint</a>
+    <a href="/admin.html">Admin Login</a>
+  </nav>
+</div>
+
+<div class="container">
+  <div class="card form-card">
+    <h2>🔍 Track Your Complaint</h2>
+    <p class="helper-text">Enter the Complaint ID you received after submission to see live status.</p>
+
+    <form id="trackForm">
+      <div class="form-group">
+        <label for="cid">Complaint ID</label>
+        <input type="text" id="cid" name="cid" placeholder="e.g. CMP-20260731-A1B2C3" required />
+      </div>
+      <button type="submit" class="btn btn-solid" style="width:100%;">Track</button>
+    </form>
+
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <div class="card" id="statusCard" style="max-width:720px;margin:24px auto 0;display:none;">
+    <h3>Complaint <span id="outCid"></span></h3>
+
+    <!-- Enhancement 7: full 6-stage complaint timeline. The backend only
+         tracks 3 real statuses (Pending / Assigned / Resolved), so the
+         extra stages are derived: "Verified" is implied because OTP
+         verification is now required before a complaint can even be
+         submitted, and "Seen by Authority" / "In Progress" are shown as
+         in-between points on the way to Assigned / Resolved. -->
+    <div class="timeline" id="timeline">
+      <div class="step" id="stepSubmitted">
+        <div class="dot">1</div>
+        <span class="label">Submitted</span>
+      </div>
+      <div class="step" id="stepVerified">
+        <div class="dot">2</div>
+        <span class="label">Verified</span>
+      </div>
+      <div class="step" id="stepSeen">
+        <div class="dot">3</div>
+        <span class="label">Seen by Authority</span>
+      </div>
+      <div class="step" id="stepAssigned">
+        <div class="dot">4</div>
+        <span class="label">Assigned</span>
+      </div>
+      <div class="step" id="stepProgress">
+        <div class="dot">5</div>
+        <span class="label">In Progress</span>
+      </div>
+      <div class="step" id="stepResolved">
+        <div class="dot">6</div>
+        <span class="label">Resolved</span>
+      </div>
+    </div>
+
+    <table>
+      <tr><th>Category</th><td id="outCategory"></td></tr>
+      <tr><th>Department</th><td id="outDept"></td></tr>
+      <tr><th>Location</th><td id="outLocation"></td></tr>
+      <tr><th>Priority</th><td id="outPriority"></td></tr>
+      <tr><th>Current Status</th><td id="outStatus"></td></tr>
+      <tr><th>Expected Resolution</th><td id="outExpectedResolution"></td></tr>
+      <tr><th>Escalation</th><td id="outEscalation"></td></tr>
+      <tr><th>Submitted On</th><td id="outCreated"></td></tr>
+      <tr><th>Last Updated</th><td id="outUpdated"></td></tr>
+      <tr><th>Officer Remarks</th><td id="outRemarks"></td></tr>
+    </table>
+  </div>
+</div>
+
+<footer>CivicSense AI &copy; 2026 - Built for civic good.</footer>
+
+<script src="/static/app.js"></script>
+<script>
+// 6-stage visual timeline (see comment above the markup for how the
+// extra stages are derived from the 3 real backend statuses).
+const TIMELINE_STAGES = ["Submitted", "Verified", "Seen", "Assigned", "Progress", "Resolved"];
+
+function currentStageIndex(status) {
+  if (status === "Resolved") return 5;   // all 6 stages done
+  if (status === "Assigned") return 4;   // Submitted..Assigned done, "In Progress" current
+  return 2;                              // Pending: Submitted + Verified done, "Seen by Authority" current
+}
+
+async function trackComplaint(cid) {
+  const errorBox = document.getElementById("errorBox");
+  const statusCard = document.getElementById("statusCard");
+  errorBox.classList.remove("show");
+  statusCard.style.display = "none";
+
+  try {
+    const res = await fetch(`${API_BASE}/api/track/${encodeURIComponent(cid)}`);
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Complaint not found");
+    }
+    const data = await res.json();
+
+    document.getElementById("outCid").textContent = data.complaint_id;
+    document.getElementById("outCategory").textContent = data.category || "-";
+    document.getElementById("outDept").textContent = data.department || "-";
+    document.getElementById("outLocation").textContent = data.location || "-";
+
+    const priorityBadge = `<span class="badge ${data.priority}">${data.priority}</span>`;
+    document.getElementById("outPriority").innerHTML = priorityBadge;
+
+    const statusBadge = `<span class="badge ${data.status}">${data.status}</span>`;
+    document.getElementById("outStatus").innerHTML = statusBadge;
+
+    document.getElementById("outExpectedResolution").textContent = data.expected_resolution_date
+      ? `${data.predicted_resolution_days} day(s) - by ${data.expected_resolution_date}`
+      : "-";
+
+    document.getElementById("outEscalation").innerHTML =
+      data.escalation_level && data.escalation_level !== "None"
+        ? `<span class="badge Critical">Escalated to ${data.escalation_level}</span>`
+        : "Not escalated";
+
+    document.getElementById("outCreated").textContent = fmtDate(data.created_at);
+    document.getElementById("outUpdated").textContent = fmtDate(data.updated_at);
+    document.getElementById("outRemarks").textContent = data.remarks || "No remarks yet from the assigned department.";
+
+    const currentIdx = currentStageIndex(data.status);
+    TIMELINE_STAGES.forEach((stage, idx) => {
+      const el = document.getElementById("step" + stage);
+      el.classList.remove("done", "current");
+      if (idx < currentIdx) el.classList.add("done");
+      else if (idx === currentIdx) el.classList.add("current");
+    });
+
+    statusCard.style.display = "block";
+  } catch (err) {
+    errorBox.textContent = "❌ " + err.message;
+    errorBox.classList.add("show");
+  }
+}
+
+document.getElementById("trackForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const cid = document.getElementById("cid").value.trim();
+  if (cid) trackComplaint(cid);
+});
+
+// auto-fill from ?id= query param (link from complaint submission page)
+const params = new URLSearchParams(window.location.search);
+if (params.get("id")) {
+  document.getElementById("cid").value = params.get("id");
+  trackComplaint(params.get("id"));
+}
+</script>
+</body>
+</html>

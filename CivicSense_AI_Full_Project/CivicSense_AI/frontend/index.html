@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CivicSense AI - Smarter Complaint Analysis for Better Governance</title>
+<meta name="description" content="An AI-powered civic complaint platform that verifies citizens, classifies and prioritizes complaints, predicts resolution time, and escalates delayed cases automatically." />
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">
+    <img src="/static/assets/tn-emblem.svg" class="gov-emblem" alt="Government of Tamil Nadu emblem" />
+    CivicSense AI
+    <span class="tag">Smarter Complaint Analysis for Better Governance</span>
+  </div>
+  <nav>
+    <a href="/">Home</a>
+    <a href="/complaint.html">Submit Complaint</a>
+    <a href="/tracking.html">Track Complaint</a>
+    <a href="/admin.html">Admin Login</a>
+  </nav>
+</div>
+
+<!-- ================= HERO ================= -->
+<div class="hero">
+  <h1>Every Civic Complaint. Verified, Understood, Routed, Resolved.</h1>
+  <p>
+    CivicSense AI verifies every citizen by mobile OTP, then uses AI to classify, prioritize,
+    de-duplicate and route each complaint to the right department - predicting a resolution
+    date up front and automatically escalating anything that's taking too long.
+  </p>
+  <div class="hero-cta-row">
+    <a href="/complaint.html" class="btn btn-primary">📝 Submit a Complaint</a>
+    <a href="/tracking.html" class="btn btn-outline">🔍 Track a Complaint</a>
+  </div>
+  <div class="trust-row">
+    <span class="trust-chip">🔐 OTP-Verified Citizens</span>
+    <span class="trust-chip">🤖 AI Classification &amp; Priority</span>
+    <span class="trust-chip">⏱️ Resolution-Time Prediction</span>
+    <span class="trust-chip">📈 Automated Escalation</span>
+    <span class="trust-chip">🏛️ 10 Civic Departments</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ================= LIVE PLATFORM STATS ================= -->
+  <div class="stat-strip" id="statStrip">
+    <div class="stat-card"><div class="value" id="statDeptCount">10</div><div class="label">Civic Departments</div></div>
+    <div class="stat-card"><div class="value">6</div><div class="label">AI/ML Modules</div></div>
+    <div class="stat-card"><div class="value">5 min</div><div class="label">OTP Validity Window</div></div>
+    <div class="stat-card"><div class="value">24×7</div><div class="label">Complaint Tracking</div></div>
+  </div>
+
+  <!-- ================= ABOUT ================= -->
+  <div class="section-block">
+    <h2 class="section-title">About the Platform</h2>
+    <p class="section-sub">
+      Citizens report civic issues - garbage, road damage, water, electricity, drainage and public safety
+      problems. Every complaint is verified against a real mobile number, screened for spam, read by our AI
+      pipeline (DistilBERT sentiment analysis, semantic classification, Sentence-Transformers duplicate
+      detection), assigned a priority and predicted resolution date, routed to the correct department, and
+      given a Complaint ID the citizen can track from submission through to resolution - with automatic
+      escalation if it's taking too long.
+    </p>
+  </div>
+
+  <!-- ================= HOW IT WORKS ================= -->
+  <div class="section-block">
+    <h2 class="section-title">How It Works</h2>
+    <p class="section-sub">From a verified mobile number to a resolved complaint, in four steps.</p>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>Verify Your Mobile</h3>
+        <p>Enter your number and confirm a 6-digit OTP - this unlocks the complaint form and keeps every submission accountable.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>Describe the Issue</h3>
+        <p>Add a description, photo and exact location (auto-detected or searched). Our AI screens out spam before it reaches a department.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>AI Analyzes &amp; Routes</h3>
+        <p>Category, sentiment, priority, duplicate check and an expected resolution date are generated instantly and routed to the right department.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <h3>Track to Resolution</h3>
+        <p>Follow your Complaint ID on a live timeline. Complaints pending too long are automatically escalated to a higher authority.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FEATURES ================= -->
+  <div class="section-block">
+    <h2 class="section-title">Platform Features</h2>
+    <p class="section-sub">Built on a lightweight, transparent AI stack - every feature works even offline in rule-based fallback mode.</p>
+    <div class="feature-grid">
+      <div class="card">
+        <h3>🔐 Mobile OTP Verification</h3>
+        <p>Every complaint is tied to a citizen verified by SMS OTP, reducing anonymous spam and improving accountability.</p>
+      </div>
+      <div class="card">
+        <h3>🤖 AI Classification</h3>
+        <p>Complaints are automatically categorized and routed to the correct department in real time.</p>
+      </div>
+      <div class="card">
+        <h3>😐 Sentiment &amp; Priority</h3>
+        <p>DistilBERT-based sentiment analysis combined with emergency-keyword rules assigns a Critical / High / Medium / Low priority instantly.</p>
+      </div>
+      <div class="card">
+        <h3>🔁 Duplicate Detection</h3>
+        <p>Semantic similarity (Sentence-Transformers) flags complaints that are likely duplicates of an existing report, reducing noise for officials.</p>
+      </div>
+      <div class="card">
+        <h3>🚫 Fake Complaint Detection</h3>
+        <p>Spam, keyboard-mashing and low-effort submissions are automatically flagged for review before they reach a department.</p>
+      </div>
+      <div class="card">
+        <h3>⏱️ Resolution Prediction</h3>
+        <p>Every complaint gets an AI-estimated resolution window and expected date, shown to citizens and officials alike.</p>
+      </div>
+      <div class="card">
+        <h3>📈 Automated Escalation</h3>
+        <p>Complaints pending beyond 3, 7 or 14 days are automatically escalated to an Officer, Regional Officer, or Commissioner.</p>
+      </div>
+      <div class="card">
+        <h3>🏆 Department Trust Score</h3>
+        <p>Each department's resolution rate and average turnaround time is tracked transparently on the admin dashboard.</p>
+      </div>
+      <div class="card">
+        <h3>📍 Transparent Tracking</h3>
+        <p>Citizens get a unique Complaint ID immediately after submission and can follow its full journey on a live timeline.</p>
+      </div>
+      <div class="card">
+        <h3>📊 Admin Analytics Dashboard</h3>
+        <p>Authorized officials see live charts, a GIS map of complaint locations, escalation &amp; spam trends, and can manage every complaint's status.</p>
+      </div>
+      <div class="card">
+        <h3>🔒 Secure, Department-Scoped Access</h3>
+        <p>Each of the 10 departments only ever sees complaints routed to it - protected by a login-gated dashboard.</p>
+      </div>
+      <div class="card">
+        <h3>🗺️ GIS Complaint Mapping</h3>
+        <p>Every verified location is plotted on a live map, color-coded by priority, so officials can see hotspots at a glance.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DEPARTMENTS ================= -->
+  <div class="section-block">
+    <h2 class="section-title">10 Departments, One Platform</h2>
+    <p class="section-sub">Every complaint is routed straight to the team responsible for it.</p>
+    <div class="dept-strip" id="deptStrip">
+      <!-- populated live from /api/departments; this static markup is the fallback if that request fails -->
+      <div class="dept-chip"><span class="dept-chip-icon">🛣️</span><span class="dept-chip-label">Roads</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">💧</span><span class="dept-chip-label">Water</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">🗑️</span><span class="dept-chip-label">Sanitation</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">⚡</span><span class="dept-chip-label">Electricity</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">🌳</span><span class="dept-chip-label">Environment</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">🚌</span><span class="dept-chip-label">Transport</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">🏥</span><span class="dept-chip-label">Public Health</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">📄</span><span class="dept-chip-label">Government Services</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">⚖️</span><span class="dept-chip-label">Corruption</span></div>
+      <div class="dept-chip"><span class="dept-chip-icon">🚨</span><span class="dept-chip-label">Public Safety</span></div>
+    </div>
+  </div>
+
+  <!-- ================= CTA BAND ================= -->
+  <div class="cta-band">
+    <h2>Ready to report a civic issue?</h2>
+    <p>Verification takes seconds. Your complaint is analyzed by AI instantly and you get a Complaint ID to track it end-to-end.</p>
+    <div class="btn-row">
+      <a href="/complaint.html" class="btn btn-primary">📝 Submit a Complaint</a>
+      <a href="/tracking.html" class="btn btn-outline">🔍 Track a Complaint</a>
+      <a href="/admin.html" class="btn btn-ghost">🔒 Admin Login</a>
+    </div>
+  </div>
+
+</div>
+
+<footer>CivicSense AI &copy; 2026 - Built for civic good.</footer>
+
+<script src="/static/app.js"></script>
+<script>
+// Best-effort: refresh the department strip from the live API so it never
+// drifts from backend/auth.py. Silently keeps the static markup above
+// (already correct) if this request fails for any reason.
+(async function loadDepartmentStrip() {
+  try {
+    const res = await fetch(`${API_BASE}/api/departments`);
+    if (!res.ok) return;
+    const depts = await res.json();
+    if (!Array.isArray(depts) || depts.length === 0) return;
+
+    document.getElementById("deptStrip").innerHTML = depts.map((d) => `
+      <div class="dept-chip">
+        <span class="dept-chip-icon">${d.icon}</span>
+        <span class="dept-chip-label">${d.label}</span>
+      </div>
+    `).join("");
+    document.getElementById("statDeptCount").textContent = depts.length;
+  } catch (e) {
+    // Static fallback markup already in the page - nothing to do.
+  }
+})();
+</script>
+</body>
+</html>

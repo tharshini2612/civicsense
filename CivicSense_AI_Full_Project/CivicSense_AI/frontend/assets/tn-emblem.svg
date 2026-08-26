@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="42" height="42" role="img" aria-label="Government of Tamil Nadu emblem">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f3d98b"/>
+      <stop offset="55%" stop-color="#d4af37"/>
+      <stop offset="100%" stop-color="#a97e1f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- outer ring -->
+  <circle cx="60" cy="60" r="56" fill="none" stroke="url(#goldGrad)" stroke-width="3"/>
+  <circle cx="60" cy="60" r="49" fill="none" stroke="url(#goldGrad)" stroke-width="1.2" opacity="0.7"/>
+
+  <!-- temple gopuram silhouette, tiered -->
+  <g fill="url(#goldGrad)">
+    <rect x="47" y="70" width="26" height="8" rx="1"/>
+    <polygon points="50,70 70,70 66,60 54,60"/>
+    <polygon points="53,60 67,60 64,52 56,52"/>
+    <polygon points="55,52 65,52 60,42"/>
+    <rect x="58.5" y="36" width="3" height="7"/>
+    <circle cx="60" cy="34" r="2.4"/>
+  </g>
+
+  <!-- ashoka-style chakra beneath the temple -->
+  <g stroke="url(#goldGrad)" fill="none" stroke-width="1.4">
+    <circle cx="60" cy="88" r="9"/>
+    <g stroke-width="1">
+      <line x1="60" y1="79" x2="60" y2="97"/>
+      <line x1="51" y1="88" x2="69" y2="88"/>
+      <line x1="53.6" y1="81.6" x2="66.4" y2="94.4"/>
+      <line x1="66.4" y1="81.6" x2="53.6" y2="94.4"/>
+    </g>
+  </g>
+
+  <!-- curved caption -->
+  <path id="tnTextPath" d="M 16,60 A 44,44 0 0 1 104,60" fill="none"/>
+  <text font-family="Georgia, 'Times New Roman', serif" font-size="9.2" fill="url(#goldGrad)" letter-spacing="1.3">
+    <textPath href="#tnTextPath" startOffset="50%" text-anchor="middle">GOVT. OF TAMIL NADU</textPath>
+  </text>
+</svg>
